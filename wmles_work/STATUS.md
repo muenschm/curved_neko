@@ -58,6 +58,8 @@
   Result: unit suite 61/61 in dp and sp, Duprat 9/9 and Reichardt 5/5,
   coarse hill runs with both models stable.
 
+- Alex runs (Reichardt, Duprat old and new) ran on one NVIDIA A100 (user, 1 Dec 2026); added to the report source. The PDF is not rebuilt yet (no LaTeX in the reset container).
+
 ## In progress: Duprat local-mode improvements
 
 Branch `feature/duprat-local-dpds` in muenschm/neko, based on

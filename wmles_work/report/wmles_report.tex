@@ -95,7 +95,7 @@ clarify.
       \item The device code was first verified on the host and, for OpenCL,
         by running Neko's full solver through PoCL.
       \item Since then, both models have run the full periodic hill on one
-        NVIDIA GPU (Alex, CUDA).
+        NVIDIA A100 GPU (Alex, CUDA).
       \item HIP and Metal have not run on hardware.
       \item The rank-0 warning that the GPU implementation is partially
         untested has been removed from both models on the upstream branches.
@@ -901,7 +901,7 @@ Fritz (CPU) & Intel build with PR~\#7, OpenMPI~5, 72 ranks (one node).
 Restarted at $t = 173.6$. After a restart Neko's statistics start again at
 the restart time, so the statistics cover $t = 173.6\ldots600$, 47 flow-through
 times $L_x/U_b$. \\
-Alex (GPU) & GNU build, CUDA, one GPU. Restarted at $t = 100$; statistics
+Alex (GPU) & GNU build, CUDA, one NVIDIA A100. Restarted at $t = 100$; statistics
 $t = 150\ldots600$, 50 flow-through times. \\
 \bottomrule
 \end{tabularx}
@@ -1179,7 +1179,7 @@ environment with this case, not CUDA, and was not pursued further.
 
 \subsection{Performance}
 
-On one Alex GPU a time step took 0.051~s (median), on a full Fritz node with
+On one Alex GPU (NVIDIA A100) a time step took 0.051~s (median), on a full Fritz node with
 72 ranks 0.403~s, a factor of about 8. Both runs used
 $\Delta t \approx 3.35\cdot10^{-3}$ at a mean CFL of 0.48--0.49. By the total
 elapsed times in the logs, the GPU run needed 2.2~hours for 500 time units and
@@ -1223,7 +1223,7 @@ $450\ldots483.4$ was lost because its output at $t = 500$ was never
 written. The logs of both jobs are joined at the restart. The filtered
 $\dpds$ is not in the checkpoint and builds up again within about one
 \code{filter\_time} after the restart. \\
-Alex (GPU) & GNU build, CUDA, one GPU, from $t = 0$; statistics
+Alex (GPU) & GNU build, CUDA, one NVIDIA A100, from $t = 0$; statistics
 $t = 150\ldots600$, 50 flow-through times. \\
 \bottomrule
 \end{tabularx}
@@ -1669,7 +1669,7 @@ The case of Section~\ref{sec:hilldup} was run unchanged with bcb0e5a
 $t = 150$ in windows of 50:
 \begin{itemize}
   \item Fritz (CPU, 72 ranks), two jobs, restart at $t = 489.53$;
-  \item Alex (one NVIDIA GPU, CUDA), one job. This is the first run of the
+  \item Alex (one NVIDIA A100, CUDA), one job. This is the first run of the
     new device kernels on hardware.
 \end{itemize}
 Both ran without NaN and without unconverged solves. The user file now
