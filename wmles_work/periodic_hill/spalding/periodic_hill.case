@@ -86,6 +86,20 @@
         "output_filename": "fluid_stats2d"
       },
       {
+        "type": "user_stats",
+        "name": "wall_stats",
+        "fields": [
+          "tau"
+        ],
+        "avg_direction": "z",
+        "start_time": 150.0,
+        "compute_control": "tsteps",
+        "compute_value": 10,
+        "output_control": "simulationtime",
+        "output_value": 50.0,
+        "output_filename": "wall_stats2d"
+      },
+      {
         "type": "les_model",
         "model": "vreman",
         "nut_field": "nut",
