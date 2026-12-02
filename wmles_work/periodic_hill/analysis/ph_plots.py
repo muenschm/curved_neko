@@ -21,9 +21,10 @@ names:
 - profiles_u, profiles_v, profiles_upup, profiles_vpvp, profiles_upvp:
   profiles at x/h = 0.05, 0.5, 1, 2, ..., 8, drawn as x/h + scale * quantity
   over the hill (same scales as in the report), legend below the figure;
-- cf_bottom: C_f along the hill wall: the four reference grids, the
-  experimental reattachment point, and for every run with a MODEL C_f of
-  its wall law on the mean flow (in the run's line style) and, if the run
+- cf_bottom: C_f along the hill wall (legend below the figure): the four
+  reference grids, the experimental reattachment point, and for every run
+  with a MODEL C_f of its wall law on the mean flow (in the run's line
+  style) and, if the run
   has wall statistics, sign(u_t) <|tau_w|> (dotted; --no-tau leaves these
   out, for a less crowded figure), see wall_summary.py;
 - wall_alpha_dpds: <alpha> and <dp/ds> along the hill wall (Duprat runs
@@ -117,34 +118,56 @@ def plot_profiles(q, ref, runs, title, path):
     plt.close(fig)
 
 
+def legend_below(ax, rows, y=-0.12):
+    """Legend below the axes with the given rows of (handle, label): one
+    row per list, at most 4 columns (as wide as the axes), longer lists
+    wrap. matplotlib fills a legend column by column, so the entries are
+    padded with blanks and interleaved."""
+    ncol = min(4, max(len(r) for r in rows))
+    grid = []
+    for r in rows:
+        for k in range(0, len(r), ncol):
+            part = r[k:k + ncol]
+            grid.append(part + [(plt.Line2D([], [], alpha=0.0), '')]
+                        * (ncol - len(part)))
+    entries = [grid[i][j] for j in range(ncol) for i in range(len(grid))]
+    ax.legend([h for h, _ in entries], [lab for _, lab in entries],
+              loc='upper center', bbox_to_anchor=(0.5, y), ncol=ncol,
+              fontsize=9, frameon=False)
+
+
 def plot_cf(refdir, runs, title, path, tau=True):
     fig, ax = plt.subplots(figsize=(10, 5))
+    refs, models = [], []        # legend rows: reference, runs
     for g, grey in zip(REF_GRIDS, REF_GREYS):
         f = os.path.join(refdir, f'Cf_Re10595_grid{g}.dat')
         if os.path.exists(f):
             z = read_zones(f)[0]
-            ax.plot(z[:, 0], z[:, 1], color=grey, lw=1.0,
-                    label=f'Gloerfelt & Cinnella {g}')
+            h, = ax.plot(z[:, 0], z[:, 1], color=grey, lw=1.0)
+            refs.append((h, f'Gloerfelt & Cinnella {g}'))
     for (name, run), (c, ls) in zip(runs, STYLES):
         if run.get('cf_model') is not None:
             # the model is not repeated in the label if the name has it
             lab = name if run['model'].lower() in name.lower() else \
                 f'{name}, {run["model"]} law on mean flow'
-            ax.plot(run['xw'], run['cf_model'], color=c, ls=ls, lw=1.8,
-                    label=lab)
+            h, = ax.plot(run['xw'], run['cf_model'], color=c, ls=ls, lw=1.8)
+            models.append((h, lab))
         if tau and run.get('cf_tau') is not None:
-            ax.plot(run['xw'], run['cf_tau'], color=c, ls=':', lw=1.0,
-                    label=fr'{name}, sign$\cdot\langle|\tau_w|\rangle$')
-    ax.axvline(X_EXP, color='m', ls=':', lw=1.0,
-               label=f'exp. reattachment {X_EXP}')
+            h, = ax.plot(run['xw'], run['cf_tau'], color=c, ls=':', lw=1.0)
+            models.append(
+                (h, fr'{name}, sign$\cdot\langle|\tau_w|\rangle$'))
+    h = ax.axvline(X_EXP, color='m', ls=':', lw=1.0)
+    models.append((h, f'exp. reattachment {X_EXP}'))
     ax.axhline(0.0, color='k', lw=0.6)
     ax.set_xlim(0.0, LX)
     ax.set_xlabel('x/h')
     ax.set_ylabel(r'$C_f$')
     ax.set_title(title, fontsize=10)
-    ax.legend(loc='upper left', fontsize=8)
+    # legend below the figure: the reference grids in the first row, the
+    # runs and the experimental reattachment point in the next
+    legend_below(ax, [r for r in (refs, models) if r])
     fig.tight_layout()
-    fig.savefig(path, dpi=150)
+    fig.savefig(path, dpi=150, bbox_inches='tight')
     plt.close(fig)
 
 
