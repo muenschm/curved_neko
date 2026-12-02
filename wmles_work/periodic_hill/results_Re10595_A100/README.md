@@ -26,6 +26,11 @@ Figures (`*_A100.png`):
   (Duprat with its <dp/ds>), against the 512x256x256 grid of the reference
   as for the profiles (`--cf-grids finest`, no experimental reattachment
   point: `--no-exp`);
+- `hplus_bottom`: sampling height of the wall model in wall units,
+  h+ = h u_tau / nu, along the hill wall; u_tau of each run from its C_f in
+  `cf_bottom` (wall law on the mean flow), and for comparison h+ with u_tau
+  of the reference (512x256x256). h (wall-normal distance of GLL row 3) is
+  the same in all runs, 0.062h ... 0.109h;
 - `wall_alpha_dpds`: <alpha> and <dp/ds> of the Duprat run.
 
 Command (run directories `duprat`, `reichardt`, `spalding` with all stats

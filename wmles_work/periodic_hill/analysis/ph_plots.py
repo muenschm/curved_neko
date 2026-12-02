@@ -39,6 +39,13 @@ names:
   style) and, if the run
   has wall statistics, sign(u_t) <|tau_w|> (dotted; --no-tau leaves these
   out, for a less crowded figure), see wall_summary.py;
+- hplus_bottom: the sampling height of the wall model in wall units,
+  h+ = h u_tau / nu, along the hill wall, for every run with a MODEL, with
+  u_tau from the C_f of cf_bottom (wall law on the mean flow,
+  u_tau = sqrt(|C_f| / 2)); for comparison h+ with u_tau of the finest
+  reference grid. h is the wall-normal distance of the sampling point (GLL
+  row 3 of the wall elements) and the same for all runs on the same mesh.
+  Mean flow, not the mean of the instantaneous h+;
 - wall_alpha_dpds: <alpha> and <dp/ds> along the hill wall (Duprat runs
   only; not written without one).
 """
@@ -214,12 +221,43 @@ def plot_wall(runs, title, path):
     plt.close(fig)
 
 
+def plot_hplus(refdir, runs, title, path):
+    """h+ of the sampling point along the hill wall."""
+    fig, ax = plt.subplots(figsize=(10, 5))
+    entries = []
+    f = os.path.join(refdir, f'Cf_Re10595_grid{REF_GRIDS[0]}.dat')
+    if os.path.exists(f):
+        # same h (first run), u_tau of the reference LES
+        z = read_zones(f)[0]
+        run = runs[0][1]
+        ut = np.sqrt(np.abs(np.interp(run['xw'], z[:, 0], z[:, 1]))/2.0)
+        h, = ax.plot(run['xw'], run['h']*ut*RE, color='k', lw=1.0)
+        entries.append((h, fr'$u_\tau$ of Gloerfelt & Cinnella '
+                        f'{REF_GRIDS[0]}'))
+    for (name, run), (c, ls) in zip(runs, STYLES):
+        if run.get('cf_model') is None:
+            continue
+        ut = np.sqrt(np.abs(run['cf_model'])/2.0)
+        h, = ax.plot(run['xw'], run['h']*ut*RE, color=c, ls=ls, lw=1.8)
+        entries.append((h, name))
+    ax.set_xlim(0.0, LX)
+    ax.set_ylim(bottom=0.0)
+    ax.set_xlabel('x/h')
+    ax.set_ylabel(r'$h^+ = h\,u_\tau/\nu$ (sampling point)')
+    ax.set_title(title, fontsize=10)
+    legend_below(ax, [entries])
+    fig.tight_layout()
+    fig.savefig(path, dpi=150, bbox_inches='tight')
+    plt.close(fig)
+
+
 def load_run(d, start, from_time, model=None):
     """Profiles and wall quantities of one run; model as for --run."""
     geo, mean, _, _ = combine(stats_files(d), start, from_time)
     run = {'prof': profiles(geo, mean, XS)}
     nodes = wall_nodes(geo, JS)
     run['xw'] = nodes['x']
+    run['h'] = nodes['h']          # wall-normal distance of the sampling point
     # sampling points of the wall model: GLL row JS of the wall elements,
     # counted from the hill and from the top wall, as functions of x
     X, Y, e, i = geo['x'], geo['y'], nodes['e'], nodes['i']
@@ -293,6 +331,9 @@ def main():
             os.path.join(args.outdir, f'cf_bottom{tag}.png'),
             tau=not args.no_tau, exp=not args.no_exp,
             grids=REF_GRIDS[:1] if args.cf_grids == 'finest' else REF_GRIDS)
+    if any(run.get('cf_model') is not None for _, run in runs):
+        plot_hplus(args.ref, runs, args.title,
+                   os.path.join(args.outdir, f'hplus_bottom{tag}.png'))
     if any(run.get('alpha') is not None for _, run in runs):
         plot_wall(runs, args.title,
                   os.path.join(args.outdir, f'wall_alpha_dpds{tag}.png'))
