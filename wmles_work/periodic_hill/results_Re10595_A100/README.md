@@ -1,0 +1,58 @@
+# Periodic hill, Re_h = 10595: Duprat, Reichardt and Spalding on one A100
+
+Figures and summary of the three wall models on Alex (one NVIDIA A100,
+CUDA), same case otherwise: N = 8, 3344 elements, statistics t = 150 ... 600
+in windows of 50 time units. Reference: LES database of Gloerfelt &
+Cinnella (FTC 103, 2019), 512x256x256 for the profiles, four grids for C_f.
+
+| run | wall model | evaluation |
+|---|---|---|
+| Duprat | `duprat`, version bcb0e5a (paper version, as in #2888) | `../results_Re10595_duprat_v2` |
+| Reichardt | `reichardt`, kappa 0.41, C 7.8, B1 11, B2 3 | `../results_Re10595_reichardt` |
+| Spalding | `spalding`, kappa 0.41, B 5.2 | `../results_Re10595_spalding` |
+
+Figures (`*_A100.png`):
+- `profiles_u`, `profiles_v`, `profiles_upup`, `profiles_vpvp`,
+  `profiles_upvp`: profiles at x/h = 0.05, 0.5, 1, 2, ..., 8;
+- `cf_bottom`: C_f along the hill wall, reconstructed from the mean
+  wall-parallel velocity at the sampling point with the wall law of each run
+  (Duprat with its <dp/ds>);
+- `wall_alpha_dpds`: <alpha> and <dp/ds> of the Duprat run.
+
+Command (run directories `duprat`, `reichardt`, `spalding` with all stats
+files of each run, the Gloerfelt & Cinnella files in GLOERFELT_DIR):
+
+```bash
+A=../analysis
+python3 -I $A/ph_plots.py --ref GLOERFELT_DIR \
+    --run "Duprat"    duprat    150 duprat \
+    --run "Reichardt" reichardt 150 reichardt \
+    --run "Spalding"  spalding  150 spalding \
+    --outdir . --tag A100 --no-tau \
+    --title "Periodic hill, Re_h = 10595, wall-modelled LES (Neko, one A100)"
+```
+
+## Summary
+
+C_f from the wall law on the mean flow (`wall_summary.py`); reference values
+of the LES and the experiment as in the report.
+
+| | Duprat | Reichardt | Spalding | reference |
+|---|---|---|---|---|
+| separation x/h | 0.44 | 0.55 | 0.52 | -0.12 (LES) |
+| reattachment x/h, mean field | 3.64 | 2.71 | 2.84 | 4.31 (LES), 4.21 (exp.) |
+| reattachment per window | 3.64 +- 0.04 | 2.71 +- 0.03 | 2.86 +- 0.06 | |
+| C_f min in the bubble | -0.0045 | -0.0006 | -0.0007 | about -0.0044 |
+| C_f max windward | 0.036 | 0.012 | 0.013 | 0.033 |
+| time per step (median) | 0.062 s | 0.051 s | 0.056 s | |
+| Delta t (median) | 3.36e-3 | 3.36e-3 | 3.30e-3 | |
+| wall-clock per time unit | 19 s | 16 s | 17 s | |
+
+The two equilibrium laws behave alike: early reattachment, a weak bubble
+and a windward peak at about a third of the reference. Duprat, with the
+local pressure gradient, reaches the reference level of C_f in the bubble
+and on the windward face and reattaches about 0.8 h further downstream,
+still short of the reference.
+
+Timings from the logs (`Total time for step`, `CFL ... dt`). The runs used
+different Neko builds (Reichardt and Spalding 23 Oct, Duprat 12 Nov 2026).
