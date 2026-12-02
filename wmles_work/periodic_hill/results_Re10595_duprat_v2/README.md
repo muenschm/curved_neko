@@ -107,3 +107,10 @@ Notes:
 - Mean C_f (x component) of the hill wall: from <|tau_w|> 0.00293 / 0.00271
   against force_torque 0.00253 / 0.00234 (old run: 0.00284 against
   0.00285).
+
+## Timing, Alex (A100)
+
+From the log of the Alex run (uploaded again on 2 Dec 2026; `Total time for
+step`, `CFL ... dt`): median 0.062 s per step, Delta t 3.36e-3 (median),
+mean CFL 0.49; 178 469 steps, 3.14 h for 600 time units, about 19 s per time
+unit. Neko 1.99.9, build of 12 Nov 2026, one NVIDIA A100.
