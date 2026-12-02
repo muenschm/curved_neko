@@ -92,3 +92,12 @@ coordinates in the statistics files; the same mesh in all three runs.
   C_f; in the bubble and the valley (1 < x/h < 7) the maxima are dx+ 26,
   dz+ 15, y1+ 8.5, h+ 54. Where C_f changes sign, wall units lose their
   meaning; the medians are not affected.
+
+Reference resolution (Gloerfelt & Cinnella 2019, Table 1, wall units along
+the bottom wall, average / maximum): 512x256x256 dx+ 6 / 20, dy+ 1.0 / 2.9,
+dz+ 6 / 24; 64x33x32 dx+ 33 / 101, dy+ 6.1 / 14.8, dz+ 36 / 130. The
+reference is a wall-resolved LES with a compressible solver (M = 0.2,
+11-point optimized finite differences, the selective filter as
+regularization without explicit SGS model, "RT"); the `_M0p1` files of the
+database are the finest grid at M = 0.1. Its reattachment point is 4.31 ...
+4.49 on the four grids (4.305 on the finest).
