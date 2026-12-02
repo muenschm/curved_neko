@@ -16,7 +16,9 @@ Figures (`*_A100.png`):
   `profiles_upvp`: profiles at x/h = 0.05, 0.5, 1, 2, ..., 8;
 - `cf_bottom`: C_f along the hill wall, reconstructed from the mean
   wall-parallel velocity at the sampling point with the wall law of each run
-  (Duprat with its <dp/ds>);
+  (Duprat with its <dp/ds>), against the 512x256x256 grid of the reference
+  as for the profiles (`--cf-grids finest`, no experimental reattachment
+  point: `--no-exp`);
 - `wall_alpha_dpds`: <alpha> and <dp/ds> of the Duprat run.
 
 Command (run directories `duprat`, `reichardt`, `spalding` with all stats
@@ -28,7 +30,7 @@ python3 -I $A/ph_plots.py --ref GLOERFELT_DIR \
     --run "Duprat"    duprat    150 duprat \
     --run "Reichardt" reichardt 150 reichardt \
     --run "Spalding"  spalding  150 spalding \
-    --outdir . --tag A100 --no-tau \
+    --outdir . --tag A100 --no-tau --cf-grids finest --no-exp \
     --title "Periodic hill, Re_h = 10595, wall-modelled LES (Neko, one A100)"
 ```
 

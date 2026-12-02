@@ -62,6 +62,10 @@ Give the model with the run: `--run NAME DIR START MODEL` for `ph_plots.py`,
 statistics (dp/ds is needed for that reconstruction), and otherwise there is
 no reconstructed C_f. If the run has wall statistics, C_f is also shown as
 2 sign(u_t) <|tau_w|> (dotted in `cf_bottom`; `--no-tau` leaves it out).
+`cf_bottom` shows the four reference grids and the experimental
+reattachment point of Rapp & Manhart (Exp. Fluids 51, 2011), x/h = 4.21;
+`--cf-grids finest` keeps only the 512x256x256 grid, `--no-exp` drops the
+experimental point.
 Other constants than the defaults: change `REICHARDT` / `SPALDING` in
 `wall_laws.py`.
 

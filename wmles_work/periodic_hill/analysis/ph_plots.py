@@ -8,6 +8,7 @@ Usage:
                          [--run NAME DIR START [MODEL] ...]
                          [--from-time T] [--outdir DIR] [--tag TAG]
                          [--title TITLE] [--no-tau]
+                         [--cf-grids all|finest] [--no-exp]
 
 GLOERFELT_DIR holds the database files Profiles_Re10595_grid*.dat and
 Cf_Re10595_grid*.dat. DIR and START are as for ph_stats.py; NAME appears in
@@ -22,7 +23,9 @@ names:
   profiles at x/h = 0.05, 0.5, 1, 2, ..., 8, drawn as x/h + scale * quantity
   over the hill (same scales as in the report), legend below the figure;
 - cf_bottom: C_f along the hill wall (legend below the figure): the four
-  reference grids, the experimental reattachment point, and for every run
+  reference grids (--cf-grids finest: only 512x256x256, as for the
+  profiles), the experimental reattachment point of Rapp & Manhart (2011),
+  x/h = 4.21 (--no-exp leaves it out), and for every run
   with a MODEL C_f of its wall law on the mean flow (in the run's line
   style) and, if the run
   has wall statistics, sign(u_t) <|tau_w|> (dotted; --no-tau leaves these
@@ -136,10 +139,13 @@ def legend_below(ax, rows, y=-0.12):
               fontsize=9, frameon=False)
 
 
-def plot_cf(refdir, runs, title, path, tau=True):
+def plot_cf(refdir, runs, title, path, tau=True, grids=REF_GRIDS,
+            exp=True):
     fig, ax = plt.subplots(figsize=(10, 5))
     refs, models = [], []        # legend rows: reference, runs
     for g, grey in zip(REF_GRIDS, REF_GREYS):
+        if g not in grids:
+            continue
         f = os.path.join(refdir, f'Cf_Re10595_grid{g}.dat')
         if os.path.exists(f):
             z = read_zones(f)[0]
@@ -156,16 +162,20 @@ def plot_cf(refdir, runs, title, path, tau=True):
             h, = ax.plot(run['xw'], run['cf_tau'], color=c, ls=':', lw=1.0)
             models.append(
                 (h, fr'{name}, sign$\cdot\langle|\tau_w|\rangle$'))
-    h = ax.axvline(X_EXP, color='m', ls=':', lw=1.0)
-    models.append((h, f'exp. reattachment {X_EXP}'))
+    if exp:
+        h = ax.axvline(X_EXP, color='m', ls=':', lw=1.0)
+        models.append((h, f'exp. reattachment {X_EXP}'))
     ax.axhline(0.0, color='k', lw=0.6)
     ax.set_xlim(0.0, LX)
     ax.set_xlabel('x/h')
     ax.set_ylabel(r'$C_f$')
     ax.set_title(title, fontsize=10)
     # legend below the figure: the reference grids in the first row, the
-    # runs and the experimental reattachment point in the next
-    legend_below(ax, [r for r in (refs, models) if r])
+    # runs and the experimental reattachment point in the next; a single
+    # row if everything fits into one
+    rows = [refs + models] if len(refs) + len(models) <= 4 else \
+        [r for r in (refs, models) if r]
+    legend_below(ax, rows)
     fig.tight_layout()
     fig.savefig(path, dpi=150, bbox_inches='tight')
     plt.close(fig)
@@ -227,6 +237,10 @@ def main():
     ap.add_argument('--outdir', default='.')
     ap.add_argument('--tag', default='')
     ap.add_argument('--title', default='')
+    ap.add_argument('--cf-grids', choices=['all', 'finest'], default='all',
+                    help='reference grids in cf_bottom (finest: 512x256x256)')
+    ap.add_argument('--no-exp', action='store_true',
+                    help='no experimental reattachment point in cf_bottom')
     ap.add_argument('--no-tau', action='store_true',
                     help='no sign(u_t) <|tau_w|> curves in cf_bottom')
     args = ap.parse_args()
@@ -252,7 +266,8 @@ def main():
                       os.path.join(args.outdir, f'profiles_{q}{tag}.png'))
     plot_cf(args.ref, runs, args.title,
             os.path.join(args.outdir, f'cf_bottom{tag}.png'),
-            tau=not args.no_tau)
+            tau=not args.no_tau, exp=not args.no_exp,
+            grids=REF_GRIDS[:1] if args.cf_grids == 'finest' else REF_GRIDS)
     if any(run.get('alpha') is not None for _, run in runs):
         plot_wall(runs, args.title,
                   os.path.join(args.outdir, f'wall_alpha_dpds{tag}.png'))
