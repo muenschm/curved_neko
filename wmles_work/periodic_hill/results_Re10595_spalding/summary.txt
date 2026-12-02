@@ -1,0 +1,18 @@
+$ python3 -I $A/wall_summary.py alex 150 --model spalding --out wall_alex.csv
+alex: 9 windows, 150-600; 177 wall nodes, h = 0.0620...0.1090
+  1. zero crossings of <u_t>:        0.52(sep), 2.84(reatt)
+  2. zero crossings of C_f (spalding): 0.52(sep), 2.84(reatt); C_f min (bubble) -0.0007, max (windward) 0.0125 at x = 8.74
+  3. C_f from <|tau_w|>: min (bubble) -0.0017, max (windward) 0.0132
+  4. mean <|tau_w|> hill 0.00144
+     mean C_f (x component): from <|tau_w|> 0.00214, model from mean flow 0.00182
+  5. per window (9 of >= 40): sep 0.52 +- 0.00, reatt 2.86 +- 0.06 (range 2.63...3.30)
+
+$ python3 -I $A/ph_stats.py alex 150 --x 0.5,1,2,3,4,6 --out profiles_alex.csv
+alex: 9 windows, 150-200.002, 200.002-250.003, 250.003-300.003, 300.003-350, 350-400.001, 400.001-450.001, 450.001-500.003, 500.003-550, 550-600
+  skipped fluid_stats2d00.f00009: empty
+  x/h = 0.50: min <u> -0.0782, max u'u' 0.1315, max -u'v' 0.0435, max v'v' 0.0302, points outside 0
+  x/h = 1.00: min <u> -0.1704, max u'u' 0.1158, max -u'v' 0.0547, max v'v' 0.0714, points outside 0
+  x/h = 2.00: min <u> -0.2057, max u'u' 0.1069, max -u'v' 0.0460, max v'v' 0.0676, points outside 0
+  x/h = 3.00: min <u> -0.0451, max u'u' 0.1013, max -u'v' 0.0397, max v'v' 0.0580, points outside 0
+  x/h = 4.00: min <u> +0.0952, max u'u' 0.0802, max -u'v' 0.0299, max v'v' 0.0461, points outside 0
+  x/h = 6.00: min <u> +0.1907, max u'u' 0.0545, max -u'v' 0.0185, max v'v' 0.0300, points outside 0
