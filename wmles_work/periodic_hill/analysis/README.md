@@ -65,7 +65,10 @@ no reconstructed C_f. If the run has wall statistics, C_f is also shown as
 `cf_bottom` shows the four reference grids and the experimental
 reattachment point of Rapp & Manhart (Exp. Fluids 51, 2011), x/h = 4.21;
 `--cf-grids finest` keeps only the 512x256x256 grid, `--no-exp` drops the
-experimental point.
+experimental point. `--from-sampling` draws the profiles of the runs only
+between the wall-model sampling points of the two walls: below them the
+LES velocity is not a prediction of the wall model, and with the
+wall-stress condition it is not zero at the wall.
 Other constants than the defaults: change `REICHARDT` / `SPALDING` in
 `wall_laws.py`.
 

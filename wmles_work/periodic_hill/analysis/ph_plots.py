@@ -9,6 +9,7 @@ Usage:
                          [--from-time T] [--outdir DIR] [--tag TAG]
                          [--title TITLE] [--no-tau]
                          [--cf-grids all|finest] [--no-exp]
+                         [--from-sampling]
 
 GLOERFELT_DIR holds the database files Profiles_Re10595_grid*.dat and
 Cf_Re10595_grid*.dat. DIR and START are as for ph_stats.py; NAME appears in
@@ -21,7 +22,15 @@ names:
 
 - profiles_u, profiles_v, profiles_upup, profiles_vpvp, profiles_upvp:
   profiles at x/h = 0.05, 0.5, 1, 2, ..., 8, drawn as x/h + scale * quantity
-  over the hill (same scales as in the report), legend below the figure;
+  over the hill (same scales as in the report), legend below the figure.
+  With --from-sampling, the profiles of the runs are drawn only between the
+  wall-model sampling points of the hill and of the top wall (GLL row 3 of
+  the wall elements, as in the case files); the reference stays complete.
+  Below the sampling point the LES velocity of a wall-modelled run is not
+  a prediction of the model: the wall-stress condition leaves the
+  wall-parallel velocity at the wall free, so it is not zero there. In the
+  recirculation zone this near-wall backflow shifts the curves (drawn at
+  x/h + scale * u) upstream, where they can overlap the hill;
 - cf_bottom: C_f along the hill wall (legend below the figure): the four
   reference grids (--cf-grids finest: only 512x256x256, as for the
   profiles), the experimental reattachment point of Rapp & Manhart (2011),
@@ -92,7 +101,7 @@ def hill_patch(ax):
     ax.axhline(LY, color='k', lw=0.8)
 
 
-def plot_profiles(q, ref, runs, title, path):
+def plot_profiles(q, ref, runs, title, path, cut=False):
     col, rcol, sign, scale, label = QUANT[q]
     fig, ax = plt.subplots(figsize=(11, 4.2))
     hill_patch(ax)
@@ -105,6 +114,10 @@ def plot_profiles(q, ref, runs, title, path):
         p = run['prof']
         for k, x in enumerate(XS):
             m = p[:, 0] == x
+            if cut:
+                # only between the sampling points of the two walls
+                m &= (p[:, 1] >= np.interp(x, *run['samp_bot'])) & \
+                    (p[:, 1] <= np.interp(x, *run['samp_top']))
             ax.plot(x + scale*sign*p[m, col], p[m, 1], color=c, ls=ls,
                     lw=1.6, label=name if k == 0 else None)
     ax.set_xlim(-0.2, LX + 0.5)
@@ -207,8 +220,16 @@ def load_run(d, start, from_time, model=None):
     run = {'prof': profiles(geo, mean, XS)}
     nodes = wall_nodes(geo, JS)
     run['xw'] = nodes['x']
+    # sampling points of the wall model: GLL row JS of the wall elements,
+    # counted from the hill and from the top wall, as functions of x
+    X, Y, e, i = geo['x'], geo['y'], nodes['e'], nodes['i']
+    o = np.argsort(X[e, JS, i])
+    run['samp_bot'] = (X[e, JS, i][o], Y[e, JS, i][o])
+    top = np.all(np.abs(Y[:, -1, :] - LY) < 1e-5, axis=1)
+    xt, yt = X[top][:, -1 - JS, :].ravel(), Y[top][:, -1 - JS, :].ravel()
+    o = np.argsort(xt)
+    run['samp_top'] = (xt[o], yt[o])
     ut = u_tangential(nodes, mean, JS)
-    e, i = nodes['e'], nodes['i']
     wmean = None
     if glob.glob(os.path.join(d, 'wall_stats2d*.f[0-9]*')):
         _, wmean, _, _ = combine(stats_files(d, 'wall_stats2d'), start,
@@ -241,6 +262,9 @@ def main():
                     help='reference grids in cf_bottom (finest: 512x256x256)')
     ap.add_argument('--no-exp', action='store_true',
                     help='no experimental reattachment point in cf_bottom')
+    ap.add_argument('--from-sampling', action='store_true',
+                    help='profiles of the runs only between the sampling '
+                    'points of the wall model')
     ap.add_argument('--no-tau', action='store_true',
                     help='no sign(u_t) <|tau_w|> curves in cf_bottom')
     args = ap.parse_args()
@@ -263,7 +287,8 @@ def main():
     tag = f'_{args.tag}' if args.tag else ''
     for q in QUANT:
         plot_profiles(q, ref, runs, args.title,
-                      os.path.join(args.outdir, f'profiles_{q}{tag}.png'))
+                      os.path.join(args.outdir, f'profiles_{q}{tag}.png'),
+                      cut=args.from_sampling)
     plot_cf(args.ref, runs, args.title,
             os.path.join(args.outdir, f'cf_bottom{tag}.png'),
             tau=not args.no_tau, exp=not args.no_exp,

@@ -13,7 +13,12 @@ Cinnella (FTC 103, 2019), 512x256x256 for the profiles, four grids for C_f.
 
 Figures (`*_A100.png`):
 - `profiles_u`, `profiles_v`, `profiles_upup`, `profiles_vpvp`,
-  `profiles_upvp`: profiles at x/h = 0.05, 0.5, 1, 2, ..., 8;
+  `profiles_upvp`: profiles at x/h = 0.05, 0.5, 1, 2, ..., 8; the runs
+  only between the wall-model sampling points of the hill and of the top
+  wall (`--from-sampling`). Below them the wall-parallel velocity is not
+  zero (wall-stress condition), and the near-wall backflow at x/h = 0.5 and
+  1 (about -0.16 at the wall at x/h = 1 with Reichardt and Spalding) shifted
+  the curves, drawn at x/h + 0.8 u, upstream into the hill;
 - `cf_bottom`: C_f along the hill wall, reconstructed from the mean
   wall-parallel velocity at the sampling point with the wall law of each run
   (Duprat with its <dp/ds>), against the 512x256x256 grid of the reference
@@ -31,6 +36,7 @@ python3 -I $A/ph_plots.py --ref GLOERFELT_DIR \
     --run "Reichardt" reichardt 150 reichardt \
     --run "Spalding"  spalding  150 spalding \
     --outdir . --tag A100 --no-tau --cf-grids finest --no-exp \
+    --from-sampling \
     --title "Periodic hill, Re_h = 10595, wall-modelled LES (Neko, one A100)"
 ```
 
