@@ -232,8 +232,8 @@ def plot_hplus(refdir, runs, title, path):
         run = runs[0][1]
         ut = np.sqrt(np.abs(np.interp(run['xw'], z[:, 0], z[:, 1]))/2.0)
         h, = ax.plot(run['xw'], run['h']*ut*RE, color='k', lw=1.0)
-        entries.append((h, fr'$u_\tau$ of Gloerfelt & Cinnella '
-                        f'{REF_GRIDS[0]}'))
+        entries.append((h, r'this mesh, $u_\tau$ from $C_f$ of Gloerfelt '
+                        f'& Cinnella {REF_GRIDS[0]}'))
     for (name, run), (c, ls) in zip(runs, STYLES):
         if run.get('cf_model') is None:
             continue
