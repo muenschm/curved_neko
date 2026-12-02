@@ -4,24 +4,30 @@ Cinnella.
 
 Usage:
   python3 -I ph_plots.py --ref GLOERFELT_DIR
-                         --run NAME DIR START [--run NAME DIR START ...]
+                         --run NAME DIR START [MODEL]
+                         [--run NAME DIR START [MODEL] ...]
                          [--from-time T] [--outdir DIR] [--tag TAG]
-                         [--title TITLE]
+                         [--title TITLE] [--no-tau]
 
 GLOERFELT_DIR holds the database files Profiles_Re10595_grid*.dat and
 Cf_Re10595_grid*.dat. DIR and START are as for ph_stats.py; NAME appears in
-the legends. The runs get the colours and line styles in the order given
-(at most 4). Written to --outdir, with _TAG appended to the names:
+the legends. MODEL is the wall model of the run, duprat, reichardt or
+spalding, for the reconstruction of C_f (see wall_summary.py); without it,
+duprat is taken if the run has wall statistics with dp/ds, and otherwise the
+run gets no C_f curve. The runs get the colours and line styles in the
+order given (at most 4). Written to --outdir, with _TAG appended to the
+names:
 
 - profiles_u, profiles_v, profiles_upup, profiles_vpvp, profiles_upvp:
   profiles at x/h = 0.05, 0.5, 1, 2, ..., 8, drawn as x/h + scale * quantity
   over the hill (same scales as in the report);
 - cf_bottom: C_f along the hill wall: the four reference grids, the
-  experimental reattachment point, and for every run with wall statistics
-  C_f of the Duprat model on the mean flow (solid) and sign(u_t) <|tau_w|>
-  (dotted), see wall_summary.py;
-- wall_alpha_dpds: <alpha> and <dp/ds> along the hill wall (runs with wall
-  statistics only).
+  experimental reattachment point, and for every run with a MODEL C_f of
+  its wall law on the mean flow (in the run's line style) and, if the run
+  has wall statistics, sign(u_t) <|tau_w|> (dotted; --no-tau leaves these
+  out, for a less crowded figure), see wall_summary.py;
+- wall_alpha_dpds: <alpha> and <dp/ds> along the hill wall (Duprat runs
+  only; not written without one).
 """
 import argparse
 import glob
@@ -108,7 +114,7 @@ def plot_profiles(q, ref, runs, title, path):
     plt.close(fig)
 
 
-def plot_cf(refdir, runs, title, path):
+def plot_cf(refdir, runs, title, path, tau=True):
     fig, ax = plt.subplots(figsize=(10, 5))
     for g, grey in zip(REF_GRIDS, REF_GREYS):
         f = os.path.join(refdir, f'Cf_Re10595_grid{g}.dat')
@@ -117,12 +123,12 @@ def plot_cf(refdir, runs, title, path):
             ax.plot(z[:, 0], z[:, 1], color=grey, lw=1.0,
                     label=f'Gloerfelt & Cinnella {g}')
     for (name, run), (c, ls) in zip(runs, STYLES):
-        if run.get('cf_model') is None:
-            continue
-        ax.plot(run['xw'], run['cf_model'], color=c, ls=ls, lw=1.8,
-                label=f'{name}, Duprat model on mean flow')
-        ax.plot(run['xw'], run['cf_tau'], color=c, ls=':', lw=1.0,
-                label=fr'{name}, sign$\cdot\langle|\tau_w|\rangle$')
+        if run.get('cf_model') is not None:
+            ax.plot(run['xw'], run['cf_model'], color=c, ls=ls, lw=1.8,
+                    label=f'{name}, {run["model"]} law on mean flow')
+        if tau and run.get('cf_tau') is not None:
+            ax.plot(run['xw'], run['cf_tau'], color=c, ls=':', lw=1.0,
+                    label=fr'{name}, sign$\cdot\langle|\tau_w|\rangle$')
     ax.axvline(X_EXP, color='m', ls=':', lw=1.0,
                label=f'exp. reattachment {X_EXP}')
     ax.axhline(0.0, color='k', lw=0.6)
@@ -156,39 +162,57 @@ def plot_wall(runs, title, path):
     plt.close(fig)
 
 
-def load_run(d, start, from_time):
+def load_run(d, start, from_time, model=None):
+    """Profiles and wall quantities of one run; model as for --run."""
     geo, mean, _, _ = combine(stats_files(d), start, from_time)
     run = {'prof': profiles(geo, mean, XS)}
     nodes = wall_nodes(geo, JS)
     run['xw'] = nodes['x']
+    ut = u_tangential(nodes, mean, JS)
+    e, i = nodes['e'], nodes['i']
+    wmean = None
     if glob.glob(os.path.join(d, 'wall_stats2d*.f[0-9]*')):
         _, wmean, _, _ = combine(stats_files(d, 'wall_stats2d'), start,
                                  from_time, names=wall_fields)
-        ut = u_tangential(nodes, mean, JS)
-        e, i = nodes['e'], nodes['i']
-        run['cf_model'] = cf_model(nodes, ut, wmean, 1.0/RE)
         run['cf_tau'] = 2.0*np.sign(ut)*wmean['tau'][e, 0, i]
-        run['alpha'] = wmean['alpha'][e, 0, i]
-        run['dpds'] = wmean['dpds'][e, 0, i]
+        if 'dpds' in wmean:
+            run['alpha'] = wmean['alpha'][e, 0, i]
+            run['dpds'] = wmean['dpds'][e, 0, i]
+    if model is None and wmean is not None and 'dpds' in wmean:
+        model = 'duprat'
+    if model == 'duprat' and (wmean is None or 'dpds' not in wmean):
+        raise SystemExit(f'{d}: duprat needs wall_stats2d with duprat_dpds')
+    if model is not None:
+        run['model'] = model.capitalize()
+        run['cf_model'] = cf_model(nodes, ut, wmean, 1.0/RE, model)
     return run
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--ref', required=True)
-    ap.add_argument('--run', nargs=3, action='append', required=True,
-                    metavar=('NAME', 'DIR', 'START'))
+    ap.add_argument('--run', nargs='+', action='append', required=True,
+                    metavar='NAME DIR START [MODEL]',
+                    help='MODEL: duprat, reichardt or spalding')
     ap.add_argument('--from-time', type=float, default=None)
     ap.add_argument('--outdir', default='.')
     ap.add_argument('--tag', default='')
     ap.add_argument('--title', default='')
+    ap.add_argument('--no-tau', action='store_true',
+                    help='no sign(u_t) <|tau_w|> curves in cf_bottom')
     args = ap.parse_args()
     if len(args.run) > len(STYLES):
         raise SystemExit(f'at most {len(STYLES)} runs')
     runs = []
-    for name, d, start in args.run:
+    for r in args.run:
+        if len(r) not in (3, 4) or (len(r) == 4 and r[3] not in
+                                    ('duprat', 'reichardt', 'spalding')):
+            raise SystemExit(f'--run {" ".join(r)}: expected NAME DIR START '
+                             '[duprat|reichardt|spalding]')
+        name, d, start = r[:3]
         st = [float(v) for v in start.split(',')]
-        runs.append((name, load_run(d, st, args.from_time)))
+        runs.append((name, load_run(d, st, args.from_time,
+                                    r[3] if len(r) == 4 else None)))
         print(f'read {name}')
     ref = read_zones(os.path.join(args.ref,
                                   'Profiles_Re10595_grid512x256x256.dat'))
@@ -198,9 +222,11 @@ def main():
         plot_profiles(q, ref, runs, args.title,
                       os.path.join(args.outdir, f'profiles_{q}{tag}.png'))
     plot_cf(args.ref, runs, args.title,
-            os.path.join(args.outdir, f'cf_bottom{tag}.png'))
-    plot_wall(runs, args.title,
-              os.path.join(args.outdir, f'wall_alpha_dpds{tag}.png'))
+            os.path.join(args.outdir, f'cf_bottom{tag}.png'),
+            tau=not args.no_tau)
+    if any(run.get('alpha') is not None for _, run in runs):
+        plot_wall(runs, args.title,
+                  os.path.join(args.outdir, f'wall_alpha_dpds{tag}.png'))
     print(f'figures written to {args.outdir}')
 
 

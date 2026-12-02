@@ -15,8 +15,14 @@ The case files write two kinds of 2D statistics (`"avg_direction": "z"`):
 - `fluid_stats2d*.fNNNNN` from `fluid_stats` (`"set_of_stats": "basic"`):
   U = (<u>, <v>), P = <p>, T = <pp>, S = (<uu>, <vv>, <ww>, <uv>, <uw>, <vw>,
   <w>).
-- `wall_stats2d*.fNNNNN` from `user_stats` of `tau`, `duprat_dpds` and
-  `duprat_alpha`: U = (<tau>, <dp/ds>), S = (<alpha>). Duprat runs only.
+- `wall_stats2d*.fNNNNN` from `user_stats` (optional):
+  - Duprat runs, `user_stats` of `tau`, `duprat_dpds` and `duprat_alpha`:
+    U = (<tau>, <dp/ds>), S = (<alpha>);
+  - other wall models, `user_stats` of `tau` only (every wall model
+    provides `tau`): U = (<tau>, <tau>), no S; Neko writes a single field
+    into both components.
+
+  `tau` is the magnitude of the wall shear stress, so <tau> = <|tau_w|>.
 
 Neko writes the average since the previous output and then resets the
 statistics, so every file is one averaging window. The first file of a series
@@ -27,11 +33,11 @@ also holds the coordinates.
 | script | what it does | example |
 |---|---|---|
 | `ph_stats.py` | mean velocity and Reynolds stresses along x = const; averages all windows (weighted by length), optionally from `--from-time` on; CSV output | `ph_stats.py RUN 150 --x 0.5,1,2,3,4,6 --out prof.csv` |
-| `wall_summary.py` | separation and reattachment (sign of the mean wall-parallel velocity at the sampling point, and of C_f reconstructed with the Duprat model), C_f extrema, mean wall shear stress, reattachment per window with standard error | `wall_summary.py RUN 150 --out wall.csv` |
+| `wall_summary.py` | separation and reattachment (sign of the mean wall-parallel velocity at the sampling point, and of C_f reconstructed with the wall law of the run), C_f extrema, mean wall shear stress, reattachment per window with standard error | `wall_summary.py RUN 150 --model spalding --out wall.csv` |
 | `wall_dpds_check.py` | dp/ds used by the Duprat model against the gradient of the mean pressure, per wall region | `wall_dpds_check.py RUN 150` |
 | `gpu_cpu_windows.py` | compares two runs window by window: peaks of u'u', -u'v', v'v' and min <u> at x/h 0.5...6, with standard errors from the scatter of the windows | `gpu_cpu_windows.py --run CPU dirA 150 --run GPU dirB 150` |
 | `ph_forces.py` | time-averaged forces on both walls, forcing and momentum balance, from the CSV files of `../forces_from_log.py` | `ph_forces.py FORCEDIR --from-time 150` |
-| `ph_plots.py` | figures as in the report: profiles of <u>, <v>, u'u', v'v', -u'v' over the hill, C_f along the hill wall with the four reference grids, <alpha> and <dp/ds> along the wall; up to 4 runs | `ph_plots.py --ref GLOERFELT_DIR --run "new, Fritz" dirA 150 --run "old, Fritz" dirB 150,483.3943 --outdir figs --tag v2` |
+| `ph_plots.py` | figures as in the report: profiles of <u>, <v>, u'u', v'v', -u'v' over the hill, C_f along the hill wall with the four reference grids, <alpha> and <dp/ds> along the wall (Duprat runs); up to 4 runs, each with its wall model | `ph_plots.py --ref GLOERFELT_DIR --run Duprat dirA 150 duprat --run Reichardt dirB 150 reichardt --run Spalding dirC 150 spalding --outdir figs --tag A100` |
 
 Modules used by the scripts:
 
@@ -40,6 +46,24 @@ Modules used by the scripts:
 - `duprat_model.py`: the Duprat wall model in numpy (same equations as the
   Neko kernel, including the reversed wall shear stress); run it directly to
   compare it with the reference values of the unit tests.
+- `wall_laws.py`: the Reichardt and Spalding laws of Neko's `reichardt` and
+  `spalding` models in numpy, with the constants of the case files
+  (Reichardt kappa 0.41, C 7.8, B1 11, B2 3; Spalding kappa 0.41, B 5.2);
+  run it directly to compare it with the reference values of Neko's
+  Reichardt unit test.
+
+## Wall model of a run and C_f
+
+`ph_plots.py` and `wall_summary.py` reconstruct C_f from the mean
+wall-parallel velocity at the sampling point with the wall law of the run.
+Give the model with the run: `--run NAME DIR START MODEL` for `ph_plots.py`,
+`--model MODEL` for `wall_summary.py`, with MODEL `duprat`, `reichardt` or
+`spalding`. Without it, `duprat` is taken if the run has Duprat wall
+statistics (dp/ds is needed for that reconstruction), and otherwise there is
+no reconstructed C_f. If the run has wall statistics, C_f is also shown as
+2 sign(u_t) <|tau_w|> (dotted in `cf_bottom`; `--no-tau` leaves it out).
+Other constants than the defaults: change `REICHARDT` / `SPALDING` in
+`wall_laws.py`.
 
 START is the time at which the statistics start (`start_time` of the stats
 components). After a restart, give the restart time as well, e.g.

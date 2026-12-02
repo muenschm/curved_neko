@@ -10,7 +10,7 @@ Shared by the other scripts in this directory:
   (a restarted run starts a new series, e.g. fluid_stats2d00 and
   fluid_stats2d60);
 - `fields(r)`, `wall_fields(r)`: the named fields of a fluid_stats or a
-  wall_stats file;
+  wall_stats file (Duprat: tau, dpds, alpha; other models: tau);
 - `combine(series, start, from_time)`: the averaging windows and their
   length-weighted mean.
 """
@@ -123,9 +123,16 @@ def fields(r):
 
 
 def wall_fields(r):
-    """The statistics of one wall_stats file (user_stats of tau, duprat_dpds
-    and duprat_alpha): <|tau_w|>, <dp/ds> and <alpha>."""
-    return {'tau': r['U'][:, 0], 'dpds': r['U'][:, 1], 'alpha': r['S'][:, 0]}
+    """The statistics of one wall_stats file as a dict:
+
+    - Duprat runs (user_stats of tau, duprat_dpds and duprat_alpha):
+      'tau' = <|tau_w|>, 'dpds' = <dp/ds>, 'alpha' = <alpha>;
+    - other wall models (user_stats of tau only): 'tau' = <|tau_w|>. Neko
+      writes a single field into both components of U and writes no S."""
+    if 'S' in r:
+        return {'tau': r['U'][:, 0], 'dpds': r['U'][:, 1],
+                'alpha': r['S'][:, 0]}
+    return {'tau': r['U'][:, 0]}
 
 
 def combine(series, start, from_time=None, names=fields):

@@ -2,13 +2,18 @@
 """Separation, reattachment and skin friction on the hill wall.
 
 Usage:
-  python3 -I wall_summary.py RUNDIR START [--from-time T] [--min-window 40]
-                             [--re 10595] [--sampling 3] [--name NAME]
-                             [--out FILE.csv]
+  python3 -I wall_summary.py RUNDIR START [--model MODEL] [--from-time T]
+                             [--min-window 40] [--re 10595] [--sampling 3]
+                             [--name NAME] [--out FILE.csv]
 
-RUNDIR holds fluid_stats2d* and, for Duprat runs, wall_stats2d* (see
-README.md). START as for ph_stats.py, e.g. 150 or 150,489.53 after a
+RUNDIR holds fluid_stats2d* and, if the case writes them, wall_stats2d*
+(see README.md). START as for ph_stats.py, e.g. 150 or 150,489.53 after a
 restart. Windows are averaged as in ph_stats.py.
+
+MODEL is the wall model of the run, used for the reconstruction of C_f in
+2.: duprat, reichardt or spalding (with the constants of the case files,
+see duprat_model.py and wall_laws.py). The default, auto, takes duprat if
+the wall statistics contain dp/ds, and otherwise skips 2.
 
 At every node of the hill wall the script takes the mean velocity at the
 sampling point (GLL row --sampling of the wall element, as in the case file)
@@ -17,22 +22,26 @@ and its component u_t along the wall (positive in +x). It reports:
 1. Zero crossings of <u_t>: separation (sep) and reattachment (reatt). This
    is the method of the report: the reconstructed C_f there has the sign of
    the mean flow at the sampling point.
-2. For Duprat runs, C_f reconstructed with the Duprat model (duprat_model.py)
-   from <u_t>, h and <dp/ds>: C_f = 2 sign(u_t) s_tau u_tau^2 (rho = 1,
-   U_b = 1). Its sign also accounts for reversed near-wall flow under an
-   adverse gradient (s_tau = -1), so its zero crossings can differ from 1.
-3. C_f from the statistics of |tau_w|, signed with <u_t>: 2 sign(u_t)
-   <|tau_w|>. Note <|tau_w|> is the mean magnitude, which is larger than the
-   magnitude of the mean where the stress changes sign in time.
+2. C_f reconstructed from <u_t> and h with the wall law of the run
+   (rho = 1, U_b = 1):
+   - duprat (duprat_model.py, needs <dp/ds> from the wall statistics):
+     C_f = 2 sign(u_t) s_tau u_tau^2. Its sign also accounts for reversed
+     near-wall flow under an adverse gradient (s_tau = -1), so its zero
+     crossings can differ from 1.
+   - reichardt, spalding (wall_laws.py): C_f = 2 sign(u_t) u_tau^2.
+3. C_f from the statistics of |tau_w| (wall_stats2d), signed with <u_t>:
+   2 sign(u_t) <|tau_w|>. Note <|tau_w|> is the mean magnitude, which is
+   larger than the magnitude of the mean where the stress changes sign in
+   time.
 4. The mean <|tau_w|> over the hill wall (integral over x divided by 9),
-   the alpha spike ratio at element boundaries (about 1 without spikes),
-   and the mean C_f of 2. and 3. over x, to compare with Fx_v of
-   force_torque.
+   for Duprat runs the alpha spike ratio at element boundaries (about 1
+   without spikes), and the mean C_f of 2. and 3. over x, to compare with
+   Fx_v of force_torque.
 5. The main bubble per window (windows of at least --min-window): mean and
    standard error of separation and reattachment.
 
---out writes x, y, <u_t>, h, <dp/ds>, <alpha>, C_f (model), C_f (|tau_w|)
-along the wall.
+--out writes x, y, <u_t>, h and, where available, <dp/ds>, <alpha>,
+C_f (model) and C_f (|tau_w|) along the wall.
 """
 import argparse
 import os
@@ -42,6 +51,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from duprat_model import friction_velocity  # noqa: E402
+import wall_laws  # noqa: E402
 from ph_io import LX, combine, hill_height, stats_files, wall_fields  # noqa
 
 
@@ -98,8 +108,14 @@ def main_bubble(cr):
     return sep[0], (reatt[0] if reatt else np.nan)
 
 
-def cf_model(nodes, ut, wall, nu):
-    """C_f reconstructed with the Duprat model from the mean flow."""
+def cf_model(nodes, ut, wall, nu, model='duprat'):
+    """C_f reconstructed from the mean flow with the wall law of the run.
+    wall (the wall statistics) is needed for duprat only (<dp/ds>)."""
+    if model in ('reichardt', 'spalding'):
+        utau = wall_laws.friction_velocity(model, np.abs(ut), nodes['h'], nu)
+        return 2.0*np.sign(ut)*utau**2
+    if model != 'duprat':
+        raise ValueError(f'unknown wall model {model!r}')
     cf = np.zeros(len(ut))
     for k in range(len(ut)):
         e, i = nodes['e'][k], nodes['i'][k]
@@ -120,6 +136,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('rundir')
     ap.add_argument('start', help='start time(s), comma separated')
+    ap.add_argument('--model', default='auto',
+                    choices=['auto', 'duprat', 'reichardt', 'spalding'])
     ap.add_argument('--from-time', type=float, default=None)
     ap.add_argument('--min-window', type=float, default=40.0)
     ap.add_argument('--re', type=float, default=10595.0)
@@ -146,34 +164,50 @@ def main():
         wseries = stats_files(args.rundir, 'wall_stats2d')
     except SystemExit:
         wseries = None
-    cf_m = cf_t = None
+    wmean = None
     if wseries:
-        _, wmean, wused, _ = combine(wseries, start, args.from_time,
-                                     names=wall_fields)
-        cf_m = cf_model(nodes, ut, wmean, nu)
-        e, i = nodes['e'], nodes['i']
-        cf_t = 2.0*np.sign(ut)*wmean['tau'][e, 0, i]
-        bub = (x > 0.5) & (x < 4.0)
-        ww = (x > 8.0) & (x < 9.0)
-        print(f'  2. zero crossings of C_f (model):  {fmt(crossings(x, cf_m))}'
+        _, wmean, _, _ = combine(wseries, start, args.from_time,
+                                 names=wall_fields)
+    model = args.model
+    if model == 'auto':
+        model = 'duprat' if wmean is not None and 'dpds' in wmean else None
+    if model == 'duprat' and (wmean is None or 'dpds' not in wmean):
+        raise SystemExit('duprat needs wall_stats2d with duprat_dpds')
+    e, i = nodes['e'], nodes['i']
+    bub = (x > 0.5) & (x < 4.0)
+    ww = (x > 8.0) & (x < 9.0)
+    cf_m = cf_t = None
+    if model:
+        cf_m = cf_model(nodes, ut, wmean, nu, model)
+        print(f'  2. zero crossings of C_f ({model}): '
+              f'{fmt(crossings(x, cf_m))}'
               f'; C_f min (bubble) {cf_m[bub].min():+.4f}, '
               f'max (windward) {cf_m[ww].max():.4f} at x = '
               f'{x[ww][np.argmax(cf_m[ww])]:.2f}')
+    if wmean is not None:
+        cf_t = 2.0*np.sign(ut)*wmean['tau'][e, 0, i]
         print(f'  3. C_f from <|tau_w|>: min (bubble) {cf_t[bub].min():+.4f}'
               f', max (windward) {cf_t[ww].max():.4f}')
         tauw = np.trapezoid(wmean['tau'][e, 0, i], x)/LX
-        # alpha spikes: element-boundary nodes against interior nodes
-        a = wmean['alpha'][e, 0, i]
-        edge = (nodes['i'] == 0) | (nodes['i'] == geo['lx'] - 1)
-        dev = np.abs(a[1:-1] - (a[:-2] + (a[2:] - a[:-2])*(x[1:-1] - x[:-2])
-                                / (x[2:] - x[:-2])))
-        ratio = np.median(dev[edge[1:-1]])/np.median(dev[~edge[1:-1]])
-        print(f'  4. mean <|tau_w|> hill {tauw:.5f}, '
-              f'alpha spike ratio {ratio:.1f}')
+        line = f'  4. mean <|tau_w|> hill {tauw:.5f}'
+        if 'alpha' in wmean:
+            # alpha spikes: element-boundary nodes against interior nodes
+            a = wmean['alpha'][e, 0, i]
+            edge = (nodes['i'] == 0) | (nodes['i'] == geo['lx'] - 1)
+            dev = np.abs(a[1:-1] - (a[:-2] + (a[2:] - a[:-2])
+                                    * (x[1:-1] - x[:-2])/(x[2:] - x[:-2])))
+            ratio = np.median(dev[edge[1:-1]])/np.median(dev[~edge[1:-1]])
+            line += f', alpha spike ratio {ratio:.1f}'
+        print(line)
         # x component of the mean skin friction, comparable with Fx_v of
         # force_torque (tau_w t_x ds = tau_w dx)
-        print(f'     mean C_f (x component): from <|tau_w|> '
-              f'{np.trapezoid(cf_t, x)/LX:.5f}, model from mean flow '
+        line = (f'     mean C_f (x component): from <|tau_w|> '
+                f'{np.trapezoid(cf_t, x)/LX:.5f}')
+        if cf_m is not None:
+            line += f', model from mean flow {np.trapezoid(cf_m, x)/LX:.5f}'
+        print(line)
+    elif cf_m is not None:
+        print(f'     mean C_f (x component), model from mean flow '
               f'{np.trapezoid(cf_m, x)/LX:.5f}')
 
     # 5. per window
@@ -195,14 +229,17 @@ def main():
     if args.out:
         cols = [x, nodes['y'], ut, nodes['h']]
         hdr = 'x,y,u_t,h'
-        if wseries:
-            e, i = nodes['e'], nodes['i']
-            cols += [wmean['dpds'][e, 0, i], wmean['alpha'][e, 0, i], cf_m,
-                     cf_t]
-            hdr += ',dpds,alpha,cf_model,cf_tau'
+        if wmean is not None and 'dpds' in wmean:
+            cols += [wmean['dpds'][e, 0, i], wmean['alpha'][e, 0, i]]
+            hdr += ',dpds,alpha'
+        if cf_m is not None:
+            cols.append(cf_m)
+            hdr += ',cf_model'
+        if cf_t is not None:
+            cols.append(cf_t)
+            hdr += ',cf_tau'
         np.savetxt(args.out, np.column_stack(cols), delimiter=',',
                    header=hdr, comments='')
-
 
 if __name__ == '__main__':
     main()
