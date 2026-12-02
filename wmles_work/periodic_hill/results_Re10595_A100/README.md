@@ -65,3 +65,25 @@ still short of the reference.
 
 Timings from the logs (`Total time for step`, `CFL ... dt`). The runs used
 different Neko builds (Reichardt and Spalding 23 Oct, Duprat 12 Nov 2026).
+
+## Mesh and resolution
+
+From the logs (`nelements = 3344`, `Poly order : 8`, dealiasing on) and the
+coordinates in the statistics files; the same mesh in all three runs.
+
+- Domain L_x x L_y x L_z = 9h x 3.035h x 4.5h, periodic in x and z.
+- 22 x 8 x 19 = 3344 elements, N = 8 (9 GLL points per direction and
+  element): 176 x 65 x 152 = 1.74 million unique grid points (reference LES:
+  512 x 256 x 256 = 33.6 million, about 19 times more).
+- Mean GLL spacing: x 9h/176 = 0.051h (along the hill wall 0.035h ... 0.083h,
+  longer elements on the slopes), z 4.5h/152 = 0.030h, y between the walls
+  2.035h/64 = 0.032h at the crest to 3.035h/64 = 0.047h in the valley.
+- Wall-normal: 8 elements over the height, wall elements 0.23h (crest) to
+  0.34h (valley) high; first GLL point above the wall 0.010h ... 0.017h;
+  wall-model sampling point (GLL row 3) 0.062h ... 0.109h.
+- In wall units, with u_tau from C_f of the reference LES (512 x 256 x 256)
+  along the hill wall, median (maximum): dx+ 15 (94), dz+ 9 (40), y1+ 5
+  (14), sampling height h+ 30 (90). The maxima are at the windward peak of
+  C_f; in the bubble and the valley (1 < x/h < 7) the maxima are dx+ 26,
+  dz+ 15, y1+ 8.5, h+ 54. Where C_f changes sign, wall units lose their
+  meaning; the medians are not affected.
