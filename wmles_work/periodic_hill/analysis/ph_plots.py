@@ -224,7 +224,7 @@ def plot_wall(runs, title, path):
 def plot_hplus(refdir, runs, title, path):
     """h+ of the sampling point along the hill wall."""
     fig, ax = plt.subplots(figsize=(10, 5))
-    entries = []
+    refs, models = [], []        # legend rows: reference, runs
     f = os.path.join(refdir, f'Cf_Re10595_grid{REF_GRIDS[0]}.dat')
     if os.path.exists(f):
         # same h (first run), u_tau of the reference LES
@@ -232,20 +232,20 @@ def plot_hplus(refdir, runs, title, path):
         run = runs[0][1]
         ut = np.sqrt(np.abs(np.interp(run['xw'], z[:, 0], z[:, 1]))/2.0)
         h, = ax.plot(run['xw'], run['h']*ut*RE, color='k', lw=1.0)
-        entries.append((h, r'this mesh, $u_\tau$ from $C_f$ of Gloerfelt '
-                        f'& Cinnella {REF_GRIDS[0]}'))
+        refs.append((h, r'WMLES mesh, $u_\tau$ from $C_f$ of Gloerfelt '
+                     f'& Cinnella {REF_GRIDS[0]}'))
     for (name, run), (c, ls) in zip(runs, STYLES):
         if run.get('cf_model') is None:
             continue
         ut = np.sqrt(np.abs(run['cf_model'])/2.0)
         h, = ax.plot(run['xw'], run['h']*ut*RE, color=c, ls=ls, lw=1.8)
-        entries.append((h, name))
+        models.append((h, fr'{name}: $h^+$ with $u_\tau$ of the model'))
     ax.set_xlim(0.0, LX)
     ax.set_ylim(bottom=0.0)
     ax.set_xlabel('x/h')
     ax.set_ylabel(r'$h^+ = h\,u_\tau/\nu$ (sampling point)')
     ax.set_title(title, fontsize=10)
-    legend_below(ax, [entries])
+    legend_below(ax, [r for r in (refs, models) if r])
     fig.tight_layout()
     fig.savefig(path, dpi=150, bbox_inches='tight')
     plt.close(fig)
