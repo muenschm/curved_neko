@@ -20,7 +20,7 @@ names:
 
 - profiles_u, profiles_v, profiles_upup, profiles_vpvp, profiles_upvp:
   profiles at x/h = 0.05, 0.5, 1, 2, ..., 8, drawn as x/h + scale * quantity
-  over the hill (same scales as in the report);
+  over the hill (same scales as in the report), legend below the figure;
 - cf_bottom: C_f along the hill wall: the four reference grids, the
   experimental reattachment point, and for every run with a MODEL C_f of
   its wall law on the mean flow (in the run's line style) and, if the run
@@ -108,9 +108,12 @@ def plot_profiles(q, ref, runs, title, path):
     ax.set_xlabel(label)
     ax.set_ylabel('y/h')
     ax.set_title(title, fontsize=10)
-    ax.legend(loc='upper right', fontsize=8)
+    # legend in one row below the x label, so it covers no profile
+    n = 1 + len(runs)
+    ax.legend(loc='upper center', bbox_to_anchor=(0.5, -0.16), ncol=n,
+              fontsize=9, frameon=False)
     fig.tight_layout()
-    fig.savefig(path, dpi=150)
+    fig.savefig(path, dpi=150, bbox_inches='tight')
     plt.close(fig)
 
 
