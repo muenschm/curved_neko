@@ -16,3 +16,12 @@ alex: 9 windows, 150-200.002, 200.002-250.003, 250.003-300.003, 300.003-350, 350
   x/h = 3.00: min <u> -0.0451, max u'u' 0.1013, max -u'v' 0.0397, max v'v' 0.0580, points outside 0
   x/h = 4.00: min <u> +0.0952, max u'u' 0.0802, max -u'v' 0.0299, max v'v' 0.0461, points outside 0
   x/h = 6.00: min <u> +0.1907, max u'u' 0.0545, max -u'v' 0.0185, max v'v' 0.0300, points outside 0
+
+$ python3 ../forces_from_log.py log_1Node   # in forces_alex/
+$ python3 -I $A/ph_forces.py forces_alex --from-time 150
+forces_alex: t >= 150, windows of 50, H_mean = 2.8226
+  hill wall, pressure drag Fx_p    0.04840 +- 0.00106  (9 windows)
+  hill wall, skin friction Fx_v    0.00218 +- 0.00009  (9 windows)
+  top wall, skin friction Fx_v     0.00681 +- 0.00008  (9 windows)
+  forcing <f>                      0.01008 +- 0.00020  (9 windows)
+  balance <Fx3 + Fx4>/(2 H f)      1.009

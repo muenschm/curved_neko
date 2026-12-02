@@ -30,3 +30,6 @@ Results (same as in the report): separation x/h 0.55, reattachment 2.71
 Timing (from the log): median 0.051 s per step, Delta t 3.36e-3 (median),
 mean CFL 0.49; 149 571 steps from t = 100.1 to 600 in 2.18 h, about 16 s per
 time unit.
+
+Forces (`../forces_from_log.py` on the log, then `ph_forces.py --from-time
+150`, see `summary.txt`): hill pressure drag Fx_p 0.0447 +- 0.0005, hill friction Fx_v 0.00212, top-wall friction 0.00605, forcing 0.00929, balance 1.008.

@@ -40,7 +40,7 @@
 \title{Integration of the Reichardt and Duprat wall models\\into Neko (\code{feature/wmles})\\[0.5ex]
 \large Work report}
 \author{Prepared with Claude Code for M.~Münsch}
-\date{12 October 2026, extended 27 October 2026}
+\date{12 October 2026, extended 27 October and 2 December 2026}
 
 \begin{document}
 \maketitle
@@ -66,7 +66,11 @@ Cinnella (2019). The recirculation zone comes out much too short: the flow
 separates late and reattaches at $x/h \approx 2.7$--2.8 instead of
 4.2--4.5. GPU and CPU agree in the mean flow, but the shear-layer
 turbulence is 5--13\,\% higher on the GPU, which a deterministic test should
-clarify.
+clarify. The later sections cover the Duprat model on the hill, a version of
+its local mode closer to the paper, and (extension of 2 December) a
+comparison of Duprat, Reichardt and Spalding on one A100: the two
+equilibrium laws give nearly the same short bubble, while Duprat reaches
+the reference friction in the bubble and on the windward face.
 \end{abstract}
 
 \tableofcontents
@@ -148,9 +152,26 @@ clarify.
       \item \emph{Remaining:} late separation (0.44), reattachment 0.7
         short, windward friction peak 10--15\,\% high.
     \end{itemize}
-  \item \textbf{Upstream:} both models are prepared as separate pull
-    requests against ExtremeFLOW/neko \code{develop}, each with a pFUnit
-    suite (Section~\ref{sec:open}).
+  \item \textbf{Duprat, Reichardt and Spalding on one A100}
+    (Section~\ref{sec:a100}).
+    \begin{itemize}
+      \item \emph{Equilibrium laws:} Spalding behaves like Reichardt
+        (reattachment 2.84 / 2.71, bubble friction a sixth to a seventh, windward peak
+        a third of the reference).
+      \item \emph{Duprat:} reference friction in the bubble and on the
+        windward face, reattachment 3.64, turbulence peaks at
+        $x/h = 1\ldots2$ within 10\,\% of the reference (the equilibrium laws
+        23--33\,\% above).
+      \item \emph{Mesh and cost:} sampling point at $h^+ \approx 15\ldots60$
+        (up to 90 at the windward peak); 0.051--0.062\,s per step, 16--19\,s
+        per time unit on the A100.
+      \item \emph{Wall velocity:} the wall-stress condition leaves the
+        wall-parallel velocity at the wall free; it is not zero there.
+    \end{itemize}
+  \item \textbf{Upstream:} Reichardt is merged into ExtremeFLOW/neko
+    \code{develop} (\#2884). The Duprat pull request (\#2888) contains the
+    rework of Section~\ref{sec:dupv2} and the merge of \code{develop} with
+    Reichardt; it awaits review (Section~\ref{sec:a100}).
 \end{itemize}
 
 \noindent Open items are listed in Section~\ref{sec:open}.
@@ -1875,6 +1896,343 @@ grid~A ($y^+_f = 5$). Open points:
 \end{itemize}
 
 %=====================================================================
+\section{Periodic hill on one A100: Duprat, Reichardt and Spalding}
+\label{sec:a100}
+%=====================================================================
+
+To compare the smooth-wall models under the same conditions, the periodic
+hill was run on Alex (one NVIDIA A100, CUDA) with three wall models: Duprat
+in the version of Section~\ref{sec:dupv2}, Reichardt
+(Section~\ref{sec:hill}), and Neko's existing \code{spalding} model.
+Everything else is the case of Section~\ref{sec:hill}: mesh, numerics,
+forcing, sampling at GLL row~3 of the wall elements, statistics
+$t = 150\ldots600$ in windows of 50. The Duprat and Reichardt runs are the
+Alex runs of the earlier sections; their statistics were uploaded again and
+evaluated with the current scripts. The evaluation is in
+\code{periodic\_hill/results\_Re10595\_A100} (figures, command, tables) and
+\code{results\_Re10595\_\{spalding,reichardt,duprat\_v2\}}.
+
+\subsection{Runs}
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{The three runs on Alex. All use Neko~1.99.9 with CUDA on one
+NVIDIA A100.}
+\label{tab:a100runs}
+\begin{tabularx}{\textwidth}{@{}lXlX@{}}
+\toprule
+run & wall model & build & notes \\
+\midrule
+Duprat & \code{duprat}, $\kappa = 0.41$, $\beta = 0.78$, $A = 17$, local
+  $\dpds$, \code{filter\_time} 1, from $t = 50$ & 12 Nov (bcb0e5a) & one job;
+  wall statistics $\langle|\tau_w|\rangle$, $\langle\dpds\rangle$,
+  $\langle\alpha\rangle$ \\
+Reichardt & \code{reichardt}, $\kappa = 0.41$, $C = 7.8$, $B_1 = 11$,
+  $B_2 = 3$ & 23 Oct & restart at $t = 100.1$, before the statistics
+  start; no wall statistics \\
+Spalding & \code{spalding}, $\kappa = 0.41$, $B = 5.2$ & 23 Oct & one job;
+  wall statistics $\langle|\tau_w|\rangle$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{itemize}
+  \item \textbf{Wall statistics for any model:} the base class
+    \code{wall\_model} registers the field \code{tau} ($|\tau_w|$ at the wall
+    nodes) for every model, so \code{user\_stats} of \code{tau} works with
+    Reichardt and Spalding as well. With a single field Neko writes it into
+    both components of the velocity block of the \code{fld} file and writes
+    no scalar block; the reader handles both layouts.
+  \item \textbf{Case files:} \code{periodic\_hill/spalding} holds a start
+    and a restart case. \code{restart\_file} makes Neko ignore the initial
+    condition and load the checkpoint, so the start case disables the key
+    (\code{a\_restart\_file}), as for the Duprat runs.
+  \item \textbf{Checks of the evaluation:} the Duprat run gives
+    bit-identical wall data to the evaluation of Section~\ref{sec:dupv2};
+    the Reichardt run reproduces separation, reattachment and timing of
+    Section~\ref{sec:hill}, and its forces to 0.4\,\%.
+\end{itemize}
+
+\subsection{Mesh resolution}
+\label{sec:a100-res}
+
+From the logs (\code{nelements = 3344}, \code{Poly order : 8}, dealiasing
+on) and the coordinates in the statistics files:
+\begin{itemize}
+  \item $22\times8\times19$ elements, $N = 8$: $176\times65\times152 = 1.74$
+    million unique points. The finest reference grid has
+    $512\times256\times256$ cells, about 19 times more.
+  \item Mean GLL spacing: $0.051h$ in $x$ (along the hill wall
+    $0.035h\ldots0.083h$, longer elements on the slopes), $0.030h$ in $z$,
+    $0.032h$ (crest) to $0.047h$ (valley) in $y$.
+  \item Wall-normal: wall elements $0.23h$ (crest) to $0.34h$ (valley) high;
+    first GLL point $0.010h\ldots0.017h$ above the wall; sampling point
+    $h = 0.062h\ldots0.109h$.
+\end{itemize}
+Table~\ref{tab:a100res} gives the resolution in wall units with $\utau$ from
+$C_f$ of the finest reference grid, next to Table~1 of Gloerfelt \&
+Cinnella~\cite{gloerfelt2019}. Wall-normally, the first GLL point is at the
+level of their coarsest grid; in $x$ and $z$ the mesh lies between their
+coarsest and finest grids. The comparison is rough: GLL spacings against
+finite-difference cells, medians against averages. The mesh is coarse in
+wall units mainly at the crest and on the windward face, where the friction
+is high.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Resolution in wall units along the hill wall. WMLES mesh: median
+(maximum) over the wall nodes, mean GLL spacing, $\utau$ from $C_f$ of the
+reference ($512\times256\times256$). Reference grids: average (maximum), Table~1
+of \cite{gloerfelt2019}.}
+\label{tab:a100res}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & $\Delta x^+$ & $\Delta y^+$ (first point) & $\Delta z^+$ & $h^+$ (sampling) \\
+\midrule
+WMLES mesh, $N = 8$ & 15 (94) & 5 (14) & 9 (40) & 30 (90) \\
+\quad bubble and valley, $1 < x/h < 7$ & -- (26) & -- (8.5) & -- (15) & -- (54) \\
+reference $64\times33\times32$ & 33 (101) & 6.1 (14.8) & 36 (130) & \\
+reference $512\times256\times256$ & 6 (20) & 1.0 (2.9) & 6 (24) & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent\textbf{Reference LES.} Gloerfelt \& Cinnella solve the
+compressible equations at $M = 0.2$ with an optimized 11-point finite
+difference scheme; the selective filter acts as the regularization of the
+subgrid scales, without an explicit SGS model (their ``RT''). Their
+\code{\_M0p1} files are the finest grid at $M = 0.1$, run to check
+compressibility effects, which they find confined to the small bubble at the
+crest. They average over 55--80 flow-through times. Their reattachment point
+is 4.31, 4.49, 4.32 and 4.305 from the coarsest to the finest grid; they
+compare with the incompressible DNS of Krank et al.\ at the same Reynolds
+number.
+
+\subsection{Results}
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{The three models on one A100. Separation and reattachment: zero
+crossings of the mean wall-parallel velocity at the sampling point; per
+window: windows of 50 with standard error. $C_f$: wall law of the run applied
+to the mean flow. Forces scaled as in Table~\ref{tab:hilldupforces},
+$t \ge 150$. Reference: Gloerfelt \& Cinnella, $512\times256\times256$, and
+Rapp \& Manhart~\cite{rapp2011}.}
+\label{tab:a100}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & Duprat & Reichardt & Spalding & reference \\
+\midrule
+separation $x/h$ & 0.44 & 0.55 & 0.52 & $-0.12$ \\
+reattachment $x/h$ & 3.64 & 2.71 & 2.84 & 4.31 (exp.\ 4.21) \\
+\quad per window & $3.64 \pm 0.04$ & $2.71 \pm 0.03$ & $2.86 \pm 0.06$ & \\
+$C_{f,\min}$ (bubble) & $-0.0045$ & $-0.0006$ & $-0.0007$ & $-0.0044$ \\
+$C_{f,\max}$ (windward) & 0.036 & 0.012 & 0.013 & 0.033 \\
+hill wall, $F_{x,p}$ & $0.0559 \pm 0.0008$ & $0.0447 \pm 0.0005$ & $0.0484 \pm 0.0011$ & \\
+hill wall, $F_{x,v}$ & 0.00234 & 0.00212 & 0.00218 & \\
+top wall, $F_{x,v}$ & 0.00874 & 0.00605 & 0.00681 & \\
+forcing $\langle f\rangle$ & 0.01174 & 0.00929 & 0.01008 & \\
+time per step (median) & 0.062\,s & 0.051\,s & 0.056\,s & \\
+wall-clock per time unit & 19\,s & 16\,s & 17\,s & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Minimum of $\langle u\rangle$ and maxima of $\langle u'u'\rangle$
+and $-\langle u'v'\rangle$ on the profiles, Duprat / Reichardt / Spalding on
+one A100, and the reference ($512\times256\times256$). The minimum of
+$\langle u\rangle$ includes the wall node, where the velocity is not zero
+(Section~\ref{sec:a100-wall}).}
+\label{tab:a100prof}
+\begin{tabular}{@{}cllllll@{}}
+\toprule
+$x/h$ & \multicolumn{2}{c}{$\langle u\rangle_{\min}$} &
+\multicolumn{2}{c}{$\langle u'u'\rangle_{\max}$} &
+\multicolumn{2}{c}{$-\langle u'v'\rangle_{\max}$} \\
+ & D / R / S & ref. & D / R / S & ref. & D / R / S & ref. \\
+\midrule
+0.5 & $-0.111$ / $-0.064$ / $-0.078$ & $-0.080$ & 0.113 / 0.128 / 0.132 & 0.112 & 0.042 / 0.045 / 0.044 & 0.042 \\
+1 & $-0.126$ / $-0.168$ / $-0.170$ & $-0.135$ & 0.097 / 0.120 / 0.116 & 0.093 & 0.046 / 0.056 / 0.055 & 0.042 \\
+2 & $-0.211$ / $-0.194$ / $-0.206$ & $-0.253$ & 0.086 / 0.114 / 0.107 & 0.087 & 0.037 / 0.047 / 0.046 & 0.036 \\
+3 & $-0.119$ / $-0.013$ / $-0.045$ & $-0.140$ & 0.085 / 0.100 / 0.101 & 0.091 & 0.033 / 0.037 / 0.040 & 0.035 \\
+4 & $-0.013$ / $+0.117$ / $+0.095$ & $-0.005$ & 0.078 / 0.078 / 0.080 & 0.079 & 0.029 / 0.027 / 0.030 & 0.030 \\
+6 & $+0.084$ / $+0.202$ / $+0.191$ & 0.000 & 0.059 / 0.050 / 0.055 & 0.055 & 0.020 / 0.017 / 0.019 & 0.020 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/cf_bottom_A100.png}
+\caption{$C_f$ along the hill wall on one A100: Duprat, Reichardt and
+Spalding, each reconstructed with its wall law from the mean flow, against
+Gloerfelt \& Cinnella ($512\times256\times256$).}
+\label{fig:a100cf}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{figures/profiles_u_A100.png}\\[1ex]
+\includegraphics[width=\textwidth]{figures/profiles_upup_A100.png}\\[1ex]
+\includegraphics[width=\textwidth]{figures/profiles_upvp_A100.png}
+\caption{Profiles of $\langle u\rangle$, $\langle u'u'\rangle$ and
+$-\langle u'v'\rangle$ on one A100, against Gloerfelt \& Cinnella. The
+profiles of the runs reach down to the wall, where the velocity is not zero;
+at $x/h = 0.5$ and 1 the near-wall backflow shifts the curves, drawn at
+$x/h + 0.8\langle u\rangle$, into the drawn hill
+(Section~\ref{sec:a100-wall}).}
+\label{fig:a100prof}
+\end{figure}
+
+\begin{itemize}
+  \item \textbf{Spalding behaves like Reichardt}, as two equilibrium laws
+    should: separation at 0.52 / 0.55, reattachment at 2.84 / 2.71 (the
+    difference exceeds the standard errors), bubble friction $-0.0007$ /
+    $-0.0006$, windward peak 0.013 / 0.012, about a third of the reference
+    (Figure~\ref{fig:a100cf}).
+  \item \textbf{Spalding has more friction} than Reichardt: 13\,\% on the
+    top wall, 8\,\% more pressure drag on the hill. For large $y^+$
+    Reichardt's law becomes $u^+ = \ln(y^+)/\kappa + \ln(\kappa)/\kappa + C$,
+    an intercept of 5.6 for $C = 7.8$, against $B = 5.2$ for Spalding. A
+    lower intercept gives a larger $\utau$ for the same sampled velocity.
+  \item \textbf{Duprat} reaches the reference friction in the bubble and on
+    the windward face and reattaches 0.8--0.9 further downstream than the
+    equilibrium laws, still 0.7 short of the reference. At $x/h = 3$ it has
+    the backflow of the reference ($-0.119$ against $-0.140$), while
+    Reichardt and Spalding have almost reattached there.
+  \item \textbf{Turbulence:} at $x/h = 1\ldots2$ the peaks of
+    $\langle u'u'\rangle$ and $-\langle u'v'\rangle$ are 23--33\,\% above the
+    reference with Reichardt and Spalding, and within $-1\ldots+10$\,\% with
+    Duprat (Table~\ref{tab:a100prof}, Figure~\ref{fig:a100prof}). From
+    $x/h = 4$ on the three models are close to each other and to the
+    reference.
+  \item \textbf{Forces:} Duprat has the highest pressure drag, top-wall
+    friction and forcing (25--44\,\% above Reichardt). There is no
+    reference for the forces in the database; the momentum balance closes
+    to 0.8--1.1\,\% in all runs.
+\end{itemize}
+
+\subsection{Sampling height in wall units}
+
+Figure~\ref{fig:a100hplus} shows $h^+ = h\,\utau/\nu$ at the sampling
+point. $h$ is the same in all runs; the black curve uses $\utau$ from $C_f$
+of the reference and is the actual resolution of the sampling point. The
+curves of the runs use the $\utau$ of their own wall model, so
+$h^+ \propto \sqrt{|C_f|}$ and the figure is Figure~\ref{fig:a100cf} in wall
+units. A run below the black curve predicts too little friction; it is not
+better resolved. Duprat follows the black curve; Reichardt and Spalding lie
+far below it in the bubble ($h^+ \approx 15$ against 35--50) and on the
+windward face (60 against 90), and above it at the crest (56 against 17).
+The sampling point lies at $h^+ \approx 15\ldots60$, up to 90--100 at the
+windward peak.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/hplus_bottom_A100.png}
+\caption{Sampling height in wall units along the hill wall. Black: the WMLES
+mesh with $\utau$ from $C_f$ of Gloerfelt \& Cinnella; coloured: with $\utau$
+of the wall model of each run (wall law on the mean flow).}
+\label{fig:a100hplus}
+\end{figure}
+
+\subsection{Velocity at the wall}
+\label{sec:a100-wall}
+
+The \code{wall\_model} condition is a non-penetration condition with a
+prescribed wall shear stress: the wall-normal velocity is zero, and the
+wall-parallel traction is the $\tau_w$ of the wall model. The wall-parallel
+velocity is not prescribed and is not zero at the wall
+(Table~\ref{tab:a100wall}). This is how wall-stress models work: on a mesh
+that does not resolve the viscous sublayer, a no-slip condition would give
+far too little friction. On the top wall, for example, $\nu u_s/h$ with
+$u_s \approx 0.82$ at $h \approx 0.10$ gives $C_f \approx 0.0016$, against
+$C_f \approx 0.006\ldots0.009$ from \code{force\_torque}. The profile
+between the wall and the sampling point, with $u = 0$ at the wall, is the
+wall law; the LES velocity below the sampling point is not a prediction of
+the model. (An alternative formulation keeps $u = 0$ and adds a wall eddy
+viscosity so that $\mu_\mathrm{eff}\,\partial u/\partial y = \tau_w$; Neko
+does not use it.)
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Mean wall-parallel velocity at the wall and at the sampling point,
+Spalding.}
+\label{tab:a100wall}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+position & $\langle u_t\rangle$ at the wall & at the sampling point \\
+\midrule
+hill, $x/h = 2$ (bubble) & $-0.20$ & $-0.15$ \\
+hill, $x/h = 5$ & $+0.18$ & $+0.31$ \\
+hill, $x/h = 8$ & $+0.33$ & $+0.49$ \\
+top wall, mean over $x$ & $+0.19$ & $+0.82$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+At $x/h = 1$ the mean velocity at the wall is $-0.16$ with Reichardt and
+Spalding and $+0.009$ with Duprat, whose larger bubble friction nearly stops
+the near-wall flow. In the profile plots the curves are drawn at
+$x/h + 0.8\langle u\rangle$; the near-wall backflow shifts them upstream,
+where the hill is higher, so at $x/h = 0.5$ and 1 they overlap the drawn
+hill while the data lie in the fluid. \code{ph\_plots.py --from-sampling}
+draws the runs only between the sampling points of the two walls; the
+figures of this section keep the full profiles.
+
+\subsection{Performance}
+
+On the A100 a step takes 0.062\,s with Duprat, 0.051\,s with Reichardt and
+0.056\,s with Spalding (median); with $\Delta t \approx 3.3\cdot10^{-3}$
+this is 16--19\,s of wall-clock time per time unit, 2.2--3.1\,h for the
+runs. Duprat costs 21\,\% more per step than Reichardt (the previous version
+20\,\% on the A100 and 37\,\% on the CPU, Section~\ref{sec:hilldup}). Spalding and Reichardt solve
+an equally cheap scalar equation per node; the 10\,\% between them is
+probably job-to-job variation and was not examined further. For
+comparison, a full Fritz node (72 ranks) took 0.403\,s (Reichardt) and
+0.551\,s (previous Duprat) per step, 8--9 times longer than one A100.
+
+\subsection{Evaluation scripts}
+
+\begin{itemize}
+  \item \code{wall\_laws.py}: Reichardt's and Spalding's laws as in the Neko
+    kernels, solved for $\utau$ by bisection; it matches the reference values
+    of Neko's Reichardt unit test to $2.5\cdot10^{-16}$.
+  \item \code{ph\_plots.py}: \code{--run NAME DIR START MODEL} with the
+    model of each run for the $C_f$ reconstruction; \code{--cf-grids finest},
+    \code{--no-exp}, \code{--no-tau} for less crowded figures;
+    \code{--from-sampling}; the new figure \code{hplus\_bottom}; legends
+    below the figures.
+  \item \code{wall\_summary.py}: \code{--model}; wall statistics with only
+    \code{tau} are read.
+\end{itemize}
+
+\subsection{Upstream status}
+
+\begin{itemize}
+  \item \textbf{Reichardt:} merged into ExtremeFLOW/neko \code{develop} on
+    23 November 2026 (\#2884).
+  \item \textbf{Duprat (\#2888):} the rework of Section~\ref{sec:dupv2}
+    went into the pull request itself (16 November). After a review comment
+    the composite Gauss rule comes from \code{zwgl} of \code{speclib},
+    computed once by the model and passed to the kernels of all backends,
+    instead of hard-coded tables (7cd115e; 9 unit tests). On 24 November
+    \code{develop} with Reichardt was merged into the branch (9544aee):
+    \code{WALLM\_KNOWN\_TYPES} has 7 entries (git had merged the list
+    without a conflict to length 6 with 7 names), the user guide lists both
+    models, \code{src/.depends} is regenerated. On the merge commit the full
+    unit suite passes in single and double precision (61 tests, Duprat 9,
+    Reichardt 5), and coarse hill runs with both models are stable.
+\end{itemize}
+
+%=====================================================================
 \section{Test environment}
 %=====================================================================
 
@@ -1921,17 +2279,17 @@ grid~A ($y^+_f = 5$). Open points:
     \end{itemize}
   \item \textbf{Duprat \code{local} mode:} the vector filter, the face
     average, the removal of the Stokes limit and the reversed wall shear
-    stress are implemented and tested on the hill (Section~\ref{sec:dupv2}).
-    The branch becomes a pull request once ExtremeFLOW/neko\#2888 is
-    merged. Still open:
+    stress are implemented and tested on the hill (Section~\ref{sec:dupv2}),
+    and are part of ExtremeFLOW/neko\#2888 since 16 November. Still open:
     \begin{itemize}
       \item the driving body force (needs access to the scale of
         \code{flow\_rate\_force});
       \item the recovery region, where the model sees a quarter of the
         mean gradient;
       \item a signed $\alpha$ as output;
-      \item the cost: 37\,\% more per step than Reichardt on the CPU with
-        the previous version, not yet measured for the new one.
+      \item the cost: 21\,\% more per step than Reichardt on the A100
+        (Section~\ref{sec:a100}); not measured on the CPU for the new
+        version.
     \end{itemize}
   \item \textbf{Wall-normal resolution of the hill mesh:} 8 elements over the
     height. A finer or more strongly clustered mesh near the crest would
@@ -1954,7 +2312,8 @@ grid~A ($y^+_f = 5$). Open points:
     suites for the CPU kernels:
     \begin{itemize}
       \item Reichardt: 5 tests;
-      \item Duprat: 8 tests, including the filter update.
+      \item Duprat: 9 tests, including the projection of the filtered
+        gradient and the Gauss rule from \code{speclib}.
     \end{itemize}
     Both pass in single and double precision with the CI flags, and so does
     the full unit suite. An integration test is still missing.
@@ -1964,12 +2323,11 @@ grid~A ($y^+_f = 5$). Open points:
     and the coupled projector constrains the normal velocity along the
     resolved node normal, as the hill tests confirm. The Duprat branch
     corrects the user guide and the comment in \code{wall\_model\_bc.f90}.
-  \item \textbf{Upstream:} both models are on branches based on
-    ExtremeFLOW/neko \code{develop}, \code{feature/reichardt-wall-model} and
-    \code{feature/duprat-wall-model}. The Reichardt PR is open. The two PRs
-    register their model in the same lists, so the second one to be merged
-    needs a merge of \code{develop}, and \code{WALLM\_KNOWN\_TYPES} then has
-    7 entries.
+  \item \textbf{Upstream:} Reichardt is merged (ExtremeFLOW/neko\#2884,
+    23 November). The Duprat pull request (\#2888, branch
+    \code{feature/duprat-wall-model}) has \code{develop} with Reichardt merged
+    in (9544aee, \code{WALLM\_KNOWN\_TYPES} with 7 entries) and awaits
+    review and CI (Section~\ref{sec:a100}).
 \end{enumerate}
 
 %=====================================================================

@@ -50,3 +50,6 @@ Timing (from the log, `Total time for step`, `CFL ... dt`):
 
 - median 0.056 s per step, Delta t 3.30e-3 (median), mean CFL 0.48;
 - 181 956 steps, 2.88 h for 600 time units, about 17 s per time unit.
+
+Forces (`../forces_from_log.py` on the log, then `ph_forces.py --from-time
+150`, see `summary.txt`): hill pressure drag Fx_p 0.0484 +- 0.0011, hill friction Fx_v 0.00218, top-wall friction 0.00681, forcing 0.01008, balance 1.009.
