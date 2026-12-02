@@ -124,8 +124,11 @@ def plot_cf(refdir, runs, title, path, tau=True):
                     label=f'Gloerfelt & Cinnella {g}')
     for (name, run), (c, ls) in zip(runs, STYLES):
         if run.get('cf_model') is not None:
+            # the model is not repeated in the label if the name has it
+            lab = name if run['model'].lower() in name.lower() else \
+                f'{name}, {run["model"]} law on mean flow'
             ax.plot(run['xw'], run['cf_model'], color=c, ls=ls, lw=1.8,
-                    label=f'{name}, {run["model"]} law on mean flow')
+                    label=lab)
         if tau and run.get('cf_tau') is not None:
             ax.plot(run['xw'], run['cf_tau'], color=c, ls=':', lw=1.0,
                     label=fr'{name}, sign$\cdot\langle|\tau_w|\rangle$')
