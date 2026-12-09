@@ -60,6 +60,17 @@
 
 - Alex runs (Reichardt, Duprat old and new) ran on one NVIDIA A100 (user, 1 Dec 2026); added to the report source. The PDF is not rebuilt yet (no LaTeX in the reset container).
 
+- Check on 9 Dec 2026: #2888 open, head still 9544aee (9 commits), no new
+  review since the comment-only review of 3 Nov; both review threads
+  answered on 17 Nov and shown as outdated. Merge box: at least 2 approving
+  reviews required; no requested reviewers, labels or assignee. A local test
+  merge into develop 58a0bf5 (7 Dec, 13 commits after #2884) has no
+  conflicts (CHANGELOG, configure.ac, .depends, tests/unit/Makefile.am merge
+  automatically); develop reworked gather-scatter internals, the gs op
+  interface used by Duprat is unchanged. Not built (no compiler in the
+  container). CI job results of the run of 24 Nov not readable from here.
+  Suggested to the user: re-request review, ask a second reviewer.
+
 ## In progress: Duprat local-mode improvements
 
 Branch `feature/duprat-local-dpds` in muenschm/neko, based on
